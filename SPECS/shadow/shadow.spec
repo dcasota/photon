@@ -1,11 +1,14 @@
 %global build_if %{photon_subrelease} >= 92
 
-%define STIG_HARDEN 0
+# Default off, but overridable from pkg_build_options.json / rpmbuild -D.
+# A plain define of STIG_HARDEN here would win over -D and make every
+# STIG conditional in this spec permanently unreachable, and untested.
+%{!?STIG_HARDEN: %global STIG_HARDEN 0}
 
 Summary:        Programs for handling passwords in a secure way
 Name:           shadow
 Version:        4.20.3
-Release:        2%{?dist}
+Release:        3%{?dist}
 URL:            https://github.com/shadow-maint/shadow
 Group:          Applications/System
 Vendor:         VMware, Inc.
@@ -220,6 +223,8 @@ rm -rf %{buildroot}/*
 %defattr(-,root,root)
 
 %changelog
+* Wed Dec 23 2026 Daniel Casota <dcasota@gmail.com> 4.20.3-3
+- Define STIG_HARDEN only if unset; default build unchanged
 * Tue Dec 15 2026 Alexey Makhalov <alexey.makhalov@broadcom.com> 4.20.3-2
 - Enable selinux support (92+)
 * Wed Nov 11 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 4.20.3-1
