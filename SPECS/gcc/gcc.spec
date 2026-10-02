@@ -4,7 +4,7 @@
 Summary:        Contains the GNU compiler collection
 Name:           gcc
 Version:        12.5.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 URL:            http://gcc.gnu.org
 Group:          Development/Tools
 Vendor:         VMware, Inc.
@@ -29,6 +29,10 @@ Requires:       libgcc-atomic = %{version}-%{release}
 Requires:       libgfortran-devel = %{version}-%{release}
 Requires:       libquadmath-devel = %{version}-%{release}
 Requires:       gmp
+# The driver runs as and ld for every object it produces, and links against
+# the C library's startup files and headers.
+Requires:       binutils
+Requires:       glibc-devel
 
 %if 0%{?with_check}
 BuildRequires:  dejagnu
@@ -330,6 +334,8 @@ GFORTRAN_SUM_FILE=host-%{_host}/gcc/testsuite/gfortran/gfortran.sum
 %endif
 
 %changelog
+* Thu Dec 17 2026 Daniel Casota <dcasota@gmail.com> 12.5.0-4
+- Require binutils and glibc-devel
 * Sat Dec 12 2026 Vamsi Krishna Brahmajosyula <vamsi-krishna.brahmajosyula@broadcom.com> 12.5.0-3
 - Fix CVE-2026-102010
 * Wed Nov 04 2026 Vamsi Krishna Brahmajosyula <vamsi-krishna.brahmajosyula@broadcom.com> 12.5.0-2
