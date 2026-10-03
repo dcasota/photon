@@ -6,7 +6,7 @@
 Summary:        Usermode tools for VMware virts
 Name:           open-vm-tools
 Version:        13.1.10
-Release:        1%{?dist}
+Release:        2%{?dist}
 URL:            https://github.com/vmware/open-vm-tools
 Group:          Applications/System
 Vendor:         VMware, Inc.
@@ -31,6 +31,7 @@ Patch2: gosc-change-order-of-args-to-cloud-init-in-Ph4-and-above.patch
 %if 0%{?photon_subrelease} >= 91
 Patch3: ovt-Fix-build-for-newer-glibc.patch
 %endif
+Patch4: vgauthImport-use-the-arguments-left-after-option-parsing.patch
 
 BuildRequires: glib-devel
 BuildRequires: libxml2-devel
@@ -270,6 +271,8 @@ rm -rf %{buildroot}/*
 %{_bindir}/vmtoolsd
 
 %changelog
+* Thu Dec 17 2026 Daniel Casota <dcasota@gmail.com> 13.1.10-2
+- vmware-alias-import: use the arguments left after option parsing
 * Mon Dec 14 2026 Shivani Agarwal <shivani.agarwal@broadcom.com> 13.1.10-1
 - Upgrade to v13.1.10
 * Thu Nov 19 2026 Vamsi Krishna Brahmajosyula <vamsi-krishna.brahmajosyula@broadcom.com> 13.1.0-5
