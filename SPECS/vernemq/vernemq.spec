@@ -3,7 +3,7 @@
 Summary:          VerneMQ is a high-performance, distributed MQTT message broker
 Name:             vernemq
 Version:          2.1.0
-Release:          6%{?dist}
+Release:          7%{?dist}
 URL:              https://github.com/vernemq/vernemq
 Group:            Applications/System
 Vendor:           VMware, Inc.
@@ -166,6 +166,8 @@ rm -rf %{buildroot}
 %{_sysusersdir}/%{name}.conf
 
 %changelog
+* Thu Dec 17 2026 Daniel Casota <dcasota@gmail.com> 2.1.0-7
+- vernemq.service: a stop ends with run_erl status 1, accept it
 * Wed Dec 16 2026 Mukul Sikka <mukul.sikka@broadcom.com> 2.1.0-6
 - Bump release for erlang upgrade
 * Wed Oct 14 2026 Mukul Sikka <mukul.sikka@broadcom.com> 2.1.0-5
