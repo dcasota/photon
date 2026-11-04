@@ -1,6 +1,6 @@
 %changelog
 * Sat Dec 05 2026 Daniel Casota <dcasota@gmail.com> 6.12.119-3
-- Share canister/.config handling via canister_config.inc
+- Share canister_config.inc; %%ghost the files depmod generates
 * Mon Nov 30 2026 Shivani Agarwal <shivani.agarwal@broadcom.com> 6.12.119-2
 - Fixes CVE-2026-72283, CVE-2026-90317, CVE-2026-90401
 * Mon Nov 23 2026 Gerrit Photon <svc.photon-ci@broadcom.com> 6.12.119-1
