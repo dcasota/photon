@@ -1,6 +1,6 @@
 %changelog
 * Thu Dec 17 2026 Daniel Casota <dcasota@gmail.com> 6.12.121-7
-- Share canister/.config handling via canister_config.inc
+- Share canister_config.inc; %%ghost the files depmod generates
 * Wed Dec 16 2026 Brennan Lamoreaux <brennan.lamoreaux@broadcom.com> 6.12.121-6
 - Fixes CVE-2026-98814
 * Tue Dec 15 2026 Ankit Jain <ankit-aj.jain@broadcom.com> 6.12.121-5
