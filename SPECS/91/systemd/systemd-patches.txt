@@ -27,3 +27,14 @@ Patch17: 0008-sd-json-limit-the-number-of-env-variables-to-somethi.patch
 # networkd: drop pending requests (systemd#43741), DHCPDECLINE through a raw socket
 Patch18: 0006-network-drop-pending-requests.patch
 Patch19: 0007-sd-dhcp-client-broadcast-DHCPDECLINE-through-a-raw-socket.patch
+
+# sd-dhcp-client / networkd DHCPv4 fixes from v260 and v261
+Patch20: 0008-sd-dhcp-client-add-missing-error-checks.patch
+Patch21: 0009-dhcp-fix-user-class-and-vendor-specific-option-assig.patch
+Patch22: 0010-sd-dhcp-client-fix-memleak-of-sd_dhcp_client.timeout.patch
+Patch23: 0011-network-dhcp4-send-release-message-before-stopping-t.patch
+Patch24: 0012-sd-dhcp-client-send-RELEASE-with-the-Server-Identifi.patch
+Patch25: 0013-sd-dhcp-client-propagate-errors-in-client_initialize.patch
+Patch26: 0014-sd-dhcp-client-notify-SD_DHCP_CLIENT_EVENT_EXPIRED-o.patch
+Patch27: 0015-sd-dhcp-client-do-not-trigger-assertion-when-running.patch
+Patch28: 0016-sd-dhcp-client-propagate-failure-in-setting-timer-an.patch
