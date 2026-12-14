@@ -3,7 +3,7 @@
 Summary:          NFS client utils
 Name:             nfs-utils
 Version:          2.9.1
-Release:          7%{?dist}
+Release:          8%{?dist}
 URL:              http://sourceforge.net/projects/nfs
 Group:            Applications/Nfs-utils-client
 Vendor:           VMware, Inc.
@@ -148,7 +148,9 @@ make check %{?_smp_mflags}
 %systemd_post nfs-server.service
 
 %preun
-%systemd_preun nfs-server.service
+# every unit the package ships that can be running, so an erase leaves no
+# daemon (rpc.statd) running and no nfsd or rpc_pipefs mount behind
+%systemd_preun nfs-server.service nfs-mountd.service nfs-idmapd.service rpc-statd.service rpc-statd-notify.service rpc-svcgssd.service nfs-client.service nfs-client.target rpc_pipefs.target var-lib-nfs-rpc_pipefs.mount proc-fs-nfsd.mount
 
 %postun
 /sbin/ldconfig
@@ -194,6 +196,8 @@ rm -rf %{buildroot}/*
 %{_bindir}/rpcgen
 
 %changelog
+* Sun Dec 13 2026 Daniel Casota <dcasota@gmail.com> 2.9.1-8
+- Stop every unit of the package on erase
 * Fri Dec 04 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 2.9.1-7
 - Reload nfs-server.service instead of restarting it on package upgrade
 * Thu Nov 19 2026 Guruswamy Basavaiah <guruswamy.basavaiah@broadcom.com> 2.9.1-6
