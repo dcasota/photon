@@ -1,6 +1,6 @@
 %changelog
 * Sun Dec 13 2026 Daniel Casota <dcasota@gmail.com> 6.12.121-3
-- Share canister/.config handling via canister_config.inc
+- Share canister_config.inc; %%ghost the files depmod generates
 * Thu Dec 10 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 6.12.121-2
 - Fix aarch64 build
 * Wed Dec 09 2026 Brennan Lamoreaux <brennan.lamoreaux@broadcom.com> 6.12.121-1
