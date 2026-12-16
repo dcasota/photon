@@ -3,7 +3,7 @@
 Summary:        Management tools and libraries relating to cryptography
 Name:           openssl
 Version:        3.5.10
-Release:        2%{?dist}
+Release:        3%{?dist}
 URL:            http://www.openssl.org
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -196,6 +196,8 @@ rm -rf %{buildroot}/*
 %{_mandir}/man7/*
 
 %changelog
+* Wed Dec 16 2026 Daniel Casota <dcasota@gmail.com> 3.5.10-3
+- jitterentropy: warn, not error, when kernel FIPS is off
 * Wed Dec 02 2026 Daniel Casota <dcasota@gmail.com> 3.5.10-2
 - Do not verify the content of distro.cnf
 * Tue Dec 01 2026 Srinidhi Rao <srinidhi.rao@broadcom.com> 3.5.10-1

@@ -607,9 +607,15 @@ int OSSL_provider_init(const OSSL_CORE_HANDLE *handle,
 	int socket;
 
 	if (!jent_in_fips_mode()) {
-		pr_err("ERROR: Kernel FIPS must be enabled in order to use Jitterentropy\n");
+		/*
+		 * Do not break ph5 users: the provider still seeds from the
+		 * kernel's jitterentropy_rng, so this is a warning, not an error -
+		 * one line for every process that loads the FIPS configuration.
+		 */
+		syslog(LOG_WARNING, "JENTROPY-WARNING: kernel FIPS mode is off "
+			"(fips_enabled is not 1); seeding from jitterentropy_rng anyway, "
+			"add fips=1 to the kernel command line for FIPS mode");
 /*
- * Do not break ph5 users.
  * TODO: Uncomment in ph6.
 
 		ERR_raise(ERR_LIB_PROV, PROV_R_NOT_SUPPORTED);
