@@ -3,7 +3,7 @@
 Summary:    A data interchange format and capability-based RPC system
 Name:       capnproto
 Version:    1.5.0
-Release:    2%{?dist}
+Release:    3%{?dist}
 URL:        https://capnproto.org
 Group:      Applications/System
 Vendor:     VMware, Inc.
@@ -13,6 +13,8 @@ Source0: https://github.com/capnproto/capnproto/archive/refs/tags/%{name}-%{vers
 
 Source1: license.txt
 %include %{SOURCE1}
+
+Patch0: capnproto-plugins-version.patch
 
 BuildRequires: cmake
 
@@ -97,6 +99,8 @@ find %{buildroot} -name '*.la' -delete
 %{_libdir}/cmake/CapnProto/
 
 %changelog
+* Wed Dec 16 2026 Daniel Casota <dcasota@gmail.com> 1.5.0-3
+- Report the version from capnpc-c++ and capnpc-capnp
 * Wed Nov 04 2026 Vamsi Krishna Brahmajosyula <vamsi-krishna.brahmajosyula@broadcom.com> 1.5.0-2
 - extend release to 91
 * Mon Oct 26 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 1.5.0-1
