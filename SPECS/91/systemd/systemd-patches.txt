@@ -30,3 +30,14 @@ Patch19: 0002-network-disable-IPv4ACD-when-the-address-request-is-.patch
 Patch20: 0003-network-drop-pending-requests-when-a-DHCP-lease-is-l.patch
 Patch21: 0004-network-find-pending-address-in-IPv4-ACD-callback.patch
 
+# sd-dhcp-client: DHCPDECLINE through a raw socket; DHCPv4 fixes from v260 and v261
+Patch22: 0007-sd-dhcp-client-broadcast-DHCPDECLINE-through-a-raw-socket.patch
+Patch23: 0008-sd-dhcp-client-add-missing-error-checks.patch
+Patch24: 0009-dhcp-fix-user-class-and-vendor-specific-option-assig.patch
+Patch25: 0010-sd-dhcp-client-fix-memleak-of-sd_dhcp_client.timeout.patch
+Patch26: 0011-network-dhcp4-send-release-message-before-stopping-t.patch
+Patch27: 0012-sd-dhcp-client-send-RELEASE-with-the-Server-Identifi.patch
+Patch28: 0013-sd-dhcp-client-propagate-errors-in-client_initialize.patch
+Patch29: 0014-sd-dhcp-client-notify-SD_DHCP_CLIENT_EVENT_EXPIRED-o.patch
+Patch30: 0015-sd-dhcp-client-do-not-trigger-assertion-when-running.patch
+Patch31: 0016-sd-dhcp-client-propagate-failure-in-setting-timer-an.patch
