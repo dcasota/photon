@@ -684,7 +684,7 @@ udevadm hwdb --update &>/dev/null || :
 
 %changelog
 * Wed Dec 23 2026 Daniel Casota <dcasota@gmail.com> 257.13-6.4
-- Fix render/systemd-journal groups; ship subpackage files once
+- Fix groups, subpackage files; backport networkd DHCPv4 fixes
 * Tue Dec 15 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 257.13-6.3
 - Fix DHCP issue
 * Thu Nov 12 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 257.13-6.2
