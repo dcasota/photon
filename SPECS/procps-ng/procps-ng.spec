@@ -3,22 +3,19 @@
 Summary:        Programs for monitoring processes
 Name:           procps-ng
 Version:        4.0.6
-Release:        3%{?dist}
+Release:        4%{?dist}
 URL:            https://sourceforge.net/projects/procps-ng
 Group:          Applications/System
 Vendor:         VMware, Inc.
 Distribution:   Photon
 
-Source0: https://sourceforge.net/projects/procps-ng/files/Production/procps-%{version}.tar.gz
+Source0: https://sourceforge.net/projects/procps-ng/files/Production/%{name}-%{version}.tar.xz
 
 Source1: license.txt
 %include %{SOURCE1}
 
 BuildRequires: ncurses-devel
-BuildRequires: autoconf
-BuildRequires: automake
 BuildRequires: pkg-config
-BuildRequires: libtool
 BuildRequires: libselinux-devel
 
 Requires: ncurses
@@ -45,20 +42,19 @@ Requires:   %{name} = %{version}-%{release}
 These are the additional language files of procps-ng
 
 %prep
-%autosetup -p1 -n procps-%{version}
+%autosetup -p1
 
 %build
 if [ %{_host} != %{_build} ]; then
   export ac_cv_func_malloc_0_nonnull=yes
   export ac_cv_func_realloc_0_nonnull=yes
 fi
-sh autogen.sh
 %configure \
    --docdir=%{_docdir}/%{name}-%{version} \
    --disable-static \
    --disable-kill \
    --disable-silent-rules \
-   --with-selinux
+   --enable-libselinux
 
 %make_build
 
@@ -72,7 +68,8 @@ rm -rf %{buildroot}%{_mandir}/de/ \
        %{buildroot}%{_mandir}/pt_BR/ \
        %{buildroot}%{_mandir}/ro/ \
        %{buildroot}%{_mandir}/sv/ \
-       %{buildroot}%{_mandir}/uk/
+       %{buildroot}%{_mandir}/uk/ \
+       %{buildroot}%{_mandir}/zh_CN/
 
 %find_lang %{name}
 
@@ -104,7 +101,6 @@ rm -rf %{buildroot}
 %{_bindir}/pidwait
 %{_sbindir}/sysctl
 %{_sbindir}/pidof
-%_datadir/locale/*
 %{_docdir}/procps-ng-*/*
 %{_mandir}/man8/*
 %{_mandir}/man1/*
@@ -122,6 +118,8 @@ rm -rf %{buildroot}
 %defattr(-,root,root)
 
 %changelog
+* Fri Dec 18 2026 Daniel Casota <dcasota@gmail.com> 4.0.6-4
+- Build release tarball; translations in -lang; enable libselinux
 * Tue Dec 15 2026 Alexey Makhalov <alexey.makhalov@broadcom.com> 4.0.6-3
 - Enable selinux support
 * Fri May 15 2026 Vamsi Krishna Brahmajosyula <vamsi-krishna.brahmajosyula@broadcom.com> 4.0.6-2
