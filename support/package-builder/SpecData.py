@@ -642,27 +642,42 @@ class SPECS(object):
         self.initialize()
 
     def initialize(self):
-        defPkg = None
-
         # linux.spec can live under SPECS/linux/ or SPECS/<dir>/linux/
         # (e.g. SPECS/91/linux/ for kernels pinned to older subreleases).
-        # The active one is the first that is not skipped (via build_if).
+        # In each directory the first linux.spec that builds here (build_if
+        # and BuildArch) counts. Several directories can build the
+        # subrelease (SPECS/92/linux from 91 on, SPECS/93/linux from 93 on);
+        # the highest version wins, as it does when the build resolves the
+        # linux package, so the macros name the kernel that ships. The
+        # first spec path that has such a linux.spec decides.
+        defPkg = None
         for specDir in constants.specPaths:
-            if defPkg:
-                break
             linuxDirs = sorted(
                 glob.glob(f"{specDir}/linux") + glob.glob(f"{specDir}/*/linux")
             )
             for linuxDir in linuxDirs:
-                if defPkg:
-                    break
                 for root, _, files in os.walk(linuxDir):
                     if "linux.spec" in files:
                         spec = SpecParser(f"{root}/linux.spec", constants.buildArch)
                         if spec.skipSpec:
                             continue
-                        defPkg = spec.packages.get("default")
+                        pkg = spec.packages.get("default")
+                        if pkg is None or pkg.buildarch not in {
+                            "noarch", constants.buildArch
+                        }:
+                            continue
+                        if defPkg is None or LooseVersion(
+                            f"{pkg.version}-{pkg.release}"
+                        ) > LooseVersion(f"{defPkg.version}-{defPkg.release}"):
+                            defPkg = pkg
                         break
+            if defPkg:
+                break
+
+        if defPkg is None:
+            raise Exception(
+                f"No linux.spec builds this subrelease in {constants.specPaths}"
+            )
 
         kernelversion = defPkg.version
         kernelrelease = defPkg.release
@@ -676,10 +691,14 @@ class SPECS(object):
             kernelrelease_comp.pop(0)
         constants.addMacro("KERNEL_RELEASE", kernelrelease)
 
-        # adding kernelsubrelease rpm macro
-        a, b, c = kernelversion.split(".")
-        kernelsubrelease = ('%02d%02d%03d%03d' % (int(a),
-                                                  int(b), int(c),
+        # adding kernelsubrelease rpm macro; a missing third component counts
+        # as 0, as in the kernel-deps generators
+        parts = kernelversion.split(".")
+        if len(parts) < 2 or not all(x.isdigit() for x in parts[:3]):
+            raise Exception(f"Unexpected kernel Version: {kernelversion}")
+        a, b = int(parts[0]), int(parts[1])
+        c = int(parts[2]) if len(parts) > 2 else 0
+        kernelsubrelease = ('%02d%02d%03d%03d' % (a, b, c,
                                                   int(kernelrelease_comp[0])))
 
         if kernelsubrelease:

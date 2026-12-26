@@ -334,5 +334,59 @@ class SpecDataTests(unittest.TestCase):
         self.assertEqual([dep.package for dep in obj.checkBuildRequires], ["checker"])
 
 
+    def kernel(self, root, label, condition, version, release, headers=""):
+        directory = Path(root) / label / "linux" if label else Path(root) / "linux"
+        directory.mkdir(parents=True, exist_ok=True)
+        gate = f"%global build_if %{{photon_subrelease}} {condition}\n" if condition else ""
+        (directory / "linux.spec").write_text(
+            gate + f"Name: linux\nVersion: {version}\nRelease: {release}%{{?dist}}\n"
+            "Summary: Fixture\nLicense: GPL\nURL: https://example.invalid\n" + headers
+            + "\n%description\nFixture kernel.\n%files\n/boot/fixture\n"
+        )
+
+    def kernel_macros(self, subrelease, *paths):
+        constants.userDefinedMacros["photon_subrelease"] = str(subrelease)
+        for name in ("KERNEL_VERSION", "KERNEL_RELEASE", "kernelsubrelease"):
+            constants.userDefinedMacros.pop(name, None)
+        specs = object.__new__(SPECS)
+        specs.specData = {}
+        with patch.object(constants, "specPaths", [str(p) for p in paths]), \
+                patch("SpecData.SpecData", return_value=None):
+            specs.initialize()
+        m = constants.userDefinedMacros
+        return m["KERNEL_VERSION"], m["KERNEL_RELEASE"], m["kernelsubrelease"]
+
+    def test_kernel_macros_follow_the_highest_active_kernel(self):
+        self.kernel(self.root, "90", "<= 90", "6.1.196", "1")
+        self.kernel(self.root, "92", ">= 91", "6.12.123", "5")
+        self.kernel(self.root, "93", ">= 93", "7.3.9", "1")
+        self.assertEqual(self.kernel_macros(90, self.root), ("6.1.196", "1.ph5", ".0601196001"))
+        self.assertEqual(self.kernel_macros(92, self.root), ("6.12.123", "5.ph5", ".0612123005"))
+        self.assertEqual(self.kernel_macros(93, self.root), ("7.3.9", "1.ph5", ".0703009001"))
+
+    def test_kernel_macros_skip_a_kernel_for_another_architecture(self):
+        other = "aarch64" if constants.buildArch == "x86_64" else "x86_64"
+        # The higher kernel builds only for the other architecture.
+        self.kernel(self.root, "91", ">= 91", "6.20.0", "1", f"BuildArch: {other}\n")
+        self.kernel(self.root, "92", ">= 91", "6.12.123", "5")
+        self.assertEqual(self.kernel_macros(93, self.root)[0], "6.12.123")
+
+    def test_kernel_macros_two_part_version_and_rc_release(self):
+        self.kernel(self.root, "93", ">= 93", "7.3", "rc4.1")
+        self.assertEqual(self.kernel_macros(93, self.root), ("7.3", "rc4.1.ph5", ".0703000001"))
+
+    def test_kernel_macros_first_spec_path_with_a_kernel_wins(self):
+        first, second = self.root / "first", self.root / "second"
+        self.kernel(first, "", None, "6.12.123", "5")
+        self.kernel(second, "93", ">= 93", "7.3.9", "1")
+        self.assertEqual(self.kernel_macros(93, first, second)[0], "6.12.123")
+        self.assertEqual(self.kernel_macros(93, self.root / "empty", second)[0], "7.3.9")
+
+    def test_kernel_macros_without_an_active_kernel_fail_clearly(self):
+        self.kernel(self.root, "90", "<= 90", "6.1.196", "1")
+        with self.assertRaisesRegex(Exception, "No linux.spec builds this subrelease"):
+            self.kernel_macros(93, self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
