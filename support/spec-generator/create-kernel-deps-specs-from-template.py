@@ -1,6 +1,7 @@
 import operator
 import os
 import json
+import platform
 import re
 import sys
 from collections import defaultdict
@@ -20,11 +21,14 @@ class KernelSpecProcessor:
         self.kvers = defaultdict(list)
         self.krels = defaultdict(list)
         self.build_for = defaultdict(list)
+        # per kernel: (gate fully understood, builds on this machine)
+        self.kgate = defaultdict(list)
         self.spec_paths = spec_paths
         self.__template_active_cache = {}
         self.current_subrelease = self.__load_current_subrelease()
         self.__load_data(driver_info_file)
         self.__extract_kernel_data()
+        self.__keep_shipping_kernels()
 
     # Same precedence as build.py: PHOTON_SUBRELEASE env var, else build-config.json.
     def __load_current_subrelease(self):
@@ -164,6 +168,68 @@ class KernelSpecProcessor:
                 self.kvers[linux_flavour].append(version_match)
                 self.krels[linux_flavour].append(release_match)
                 self.build_for[linux_flavour].extend([build_for_value])
+                self.kgate[linux_flavour].append(
+                    self.__kernel_gate(spec_content, build_for_match))
+
+    # Whether a kernel spec's build gate is one this script evaluates the
+    # way the build does, and whether the spec builds on this machine.
+    # Understood: no build_if, or exactly the single top-level
+    # "%{photon_subrelease} <op> N" that __is_build_if_active evaluates.
+    # The build skips a spec whose BuildArch is neither noarch nor the
+    # build architecture (SpecData._readSpecs), which is this
+    # machine's (constants.buildArch is platform.machine()).
+    def __kernel_gate(self, content, build_for_match):
+        understood = True
+        if build_for_match:
+            before = content[:build_for_match.start()]
+            simple = re.fullmatch(
+                r"%\{photon_subrelease\}\s*(<=|>=|<|>|==)\s*\d+",
+                build_for_match.group(1).strip())
+            nested = re.search(r"^\s*%if", before, re.MULTILINE)
+            understood = bool(simple) and not nested
+        preamble = re.split(r"^%(?:package|description)\b", content,
+                            maxsplit=1, flags=re.MULTILINE)[0]
+        arch = re.search(r"^BuildArch:\s*(\S+)", preamble, re.MULTILINE)
+        builds_here = not arch or arch.group(1) in {"noarch", platform.machine()}
+        return understood, builds_here
+
+    # Several kernel specs of one flavour can build the same subrelease
+    # (SPECS/92/linux from 91 on and SPECS/93/linux from 93 on). The build
+    # resolves the flavour's package to the highest version, so only that
+    # kernel ships; a dependent package generated against a lower one would
+    # require a kernel the subrelease does not ship and pull it in place of
+    # the shipping one. Keep the highest kernel per flavour among those that
+    # build on this machine; kernels that do not are left as they were.
+    #
+    # Every kernel is kept, as before, when the subrelease is unknown (each
+    # generated spec then carries its kernel's build_if and the build
+    # decides) or when a candidate's gate is not one this script evaluates
+    # exactly: a kernel wrongly taken for active must not win and drop the
+    # dependents of the kernel that ships.
+    def __keep_shipping_kernels(self):
+        if self.current_subrelease is None:
+            return
+
+        def key(i, flavour):
+            version = tuple(int(x) for x in re.findall(r"\d+", self.kvers[flavour][i]))
+            release = re.match(r"\d+", self.krels[flavour][i])
+            return version, int(release.group()) if release else 0
+
+        for flavour in list(self.kvers):
+            here = [i for i, (_, b) in enumerate(self.kgate[flavour]) if b]
+            if len(here) < 2:
+                continue
+            if not all(self.kgate[flavour][i][0] for i in here):
+                print(f"{flavour}: several kernel specs build subrelease "
+                      f"{self.current_subrelease} and not every build_if is a "
+                      "plain photon_subrelease comparison; keeping them all",
+                      file=sys.stderr)
+                continue
+            best = max(here, key=lambda i: key(i, flavour))
+            keep = [i for i in range(len(self.kvers[flavour]))
+                    if i == best or i not in here]
+            for data in (self.kvers, self.krels, self.build_for, self.kgate):
+                data[flavour] = [data[flavour][i] for i in keep]
 
     # Skip a package entirely if its template's own build_if is inactive.
     def __is_template_active(self, spec_file):

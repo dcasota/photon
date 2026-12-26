@@ -228,5 +228,84 @@ class KernelDepsTests(unittest.TestCase):
         self.assertTrue(all("-2.6.7-" in path.name for path in files))
 
 
+    def add_kernel(self, label, flavour, condition, version, release, headers="",
+                   gate=None):
+        directory = self.specs / label / "linux"
+        directory.mkdir(parents=True, exist_ok=True)
+        if gate is None:
+            gate = f"%global build_if %{{photon_subrelease}} {condition}\n"
+        (directory / f"{flavour}.spec").write_text(
+            gate + f"Version: {version}\nRelease: {release}%{{?dist}}\n" + headers
+        )
+
+    def test_only_the_shipping_kernel_of_a_flavour_gets_dependents(self):
+        # From 93 on a newer generic kernel builds next to the 6.12 one;
+        # linux-esx stays at 6.12. Dependents follow the kernel that ships.
+        self.add_kernel("93", "linux", ">= 93", "7.3.9", "1")
+        mapping = {
+            "2.6.7": {"subrelease_min": 92, "flavours": ["linux", "linux-esx"],
+                      "kernel_versions": ["v6.12"]},
+            "9.9.9": {"subrelease_min": 93, "flavours": ["linux"],
+                      "kernel_versions": ["v7.3"]},
+        }
+        files = self.generate(93, mapping)
+        self.assertEqual({p.name for p in files}, {
+            "linux-drivers-intel-ice-9.9.9-7.3.9.spec",
+            "linux-esx-drivers-intel-ice-2.6.7-6.12.111.spec",
+        })
+        # A flavour whose shipping kernel has no mapping gets none, rather
+        # than one pinned to the shadowed kernel.
+        files = self.generate(93, {"2.6.7": mapping["2.6.7"]})
+        self.assertEqual({p.name for p in files},
+                         {"linux-esx-drivers-intel-ice-2.6.7-6.12.111.spec"})
+        # Below 93 the 7.3 kernel is inactive and nothing changes.
+        files = self.generate(92, mapping)
+        self.assertEqual({p.name for p in files}, {
+            f"{flavour}-drivers-intel-ice-2.6.7-6.12.111.spec"
+            for flavour in ("linux", "linux-esx")
+        })
+
+    def test_highest_release_wins_for_equal_versions(self):
+        self.add_kernel("93", "linux", ">= 92", "6.12.111", "7")
+        files = self.generate(92)
+        linux = [p for p in files if p.name.startswith("linux-drivers")]
+        self.assertEqual(len(linux), 1)
+        self.assertIn("Kernel: 6.12.111-7", linux[0].read_text())
+
+    def test_unknown_subrelease_keeps_every_kernel(self):
+        self.add_kernel("93", "linux", ">= 93", "6.12.200", "1")
+        files = self.generate(None, {"v6.12": {"linux": ["2.6.7"]}})
+        self.assertEqual({p.name for p in files}, {
+            "linux-drivers-intel-ice-2.6.7-6.12.111.spec",
+            "linux-drivers-intel-ice-2.6.7-6.12.200.spec",
+        })
+
+
+    def test_a_gate_not_evaluated_exactly_keeps_every_kernel(self):
+        # The script reads only the leading comparison of a compound gate;
+        # the kernel it takes for active must not win.
+        self.add_kernel("93", "linux", None, "7.3.9", "1", gate=(
+            "%global build_if %{photon_subrelease} >= 93 && "
+            "%{photon_subrelease} <= 92\n"))
+        files = self.generate(93)
+        self.assertIn("linux-drivers-intel-ice-2.6.7-6.12.111.spec",
+                      {p.name for p in files})
+
+    def test_a_kernel_gated_by_architecture_does_not_win_on_another(self):
+        other = "aarch64" if module.platform.machine() == "x86_64" else "x86_64"
+        self.add_kernel("93", "linux", ">= 92", "7.3.9", "1",
+                        headers=f"BuildArch: {other}\n")
+        mapping = {
+            "2.6.7": {"subrelease_min": 92, "flavours": ["linux", "linux-esx"],
+                      "kernel_versions": ["v6.12"]},
+        }
+        names = {p.name for p in self.generate(92, mapping)}
+        self.assertIn("linux-drivers-intel-ice-2.6.7-6.12.111.spec", names)
+        # The same kernel without the BuildArch gate ships and wins.
+        self.add_kernel("93", "linux", ">= 92", "7.3.9", "1")
+        names = {p.name for p in self.generate(92, mapping)}
+        self.assertNotIn("linux-drivers-intel-ice-2.6.7-6.12.111.spec", names)
+
+
 if __name__ == "__main__":
     unittest.main()
