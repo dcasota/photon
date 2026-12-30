@@ -1,4 +1,5 @@
 %global build_if %{photon_subrelease} >= 93
+%global lkcm_version 7.3
 %global security_hardening none
 %global __cmake_in_source_build 0
 
@@ -31,11 +32,61 @@
 Summary:        Kernel
 Name:           linux
 Version:        7.3.9
-Release:        1%{?dist}
+Release:        2%{?dist}
 URL:            http://www.kernel.org/
 Group:          System Environment/Kernel
 Vendor:         VMware, Inc.
 Distribution:   Photon
+
+# FIPS canister for 7.3 (decisions: the commit message of this port): opt-in.
+# They follow Name: on purpose: Photon's SpecParser applies per-package build
+# macros only from the Name: line on.
+#
+# Without a switch a fips=1 build carries no canister: the kernel's own FIPS
+# mode only, as before. No canister is published for 7.3; one built from
+# this tree is NOT CMVP validated, so it is built only on request:
+#
+#   canister73_build=1       canister_build: the kernel builds the canister
+#                            from this tree, links it and ships it as
+#                            linux-fips-canister73. fips_certified_kernel_version
+#                            names the kernel it was built from
+#                            (canister73_stamp_real=1 plus
+#                            fips_certified73_override=<NEVR> replaces it).
+#   canister73_equivalent=1  canister_usage: links linux-fips-canister73 =
+#   + fips_canister73_override=<NEVR>   <NEVR>, which an earlier
+#                            canister73_build produced; the
+#                            match_canister_structs plugin compares every
+#                            structure the kernel shares with it.
+#
+# The macros carry "73" because pkg-build-options are keyed by package name
+# only: from subrelease 93 on, SPECS/92/linux builds a second package named
+# linux (6.12), which must not receive them. A 0/1 flag plus a value macro,
+# because Photon's SpecParser sees only definitions that start a line and
+# eval()s the text of an %%if.
+#
+# acvp_build and kat_build (certification tooling) are not ported to 7.3.
+%global canister_usage 0
+%global canister_build 0
+%global fips_canister73 0
+%if 0%{?fips}
+%if 0%{?canister73_equivalent}
+%global fips_canister73 1
+%global canister_usage 1
+%define fips_canister_version %{fips_canister73_override}
+%endif
+%if 0%{?canister73_build}
+%global fips_canister73 1
+%global canister_build 1
+%if 0%{?canister73_stamp_real}
+%define fips_certified_kernel_version %{fips_certified73_override}
+%else
+%define fips_certified_kernel_version %{version}-%{release}
+%endif
+%endif
+%if 0%{?fips_canister73}
+%global fips_plugins 1
+%endif
+%endif
 
 %define uname_r %{version}-%{release}
 %define _modulesdir /lib/modules/%{uname_r}
@@ -73,6 +124,39 @@ Source21:       viomem.c
 Source30:       kernel_cve_patches.inc
 Source31:       license.txt
 %include %{SOURCE31}
+
+%if 0%{?fips_canister73}
+%define jent_name photon-jitterentropy-v6.12
+%define jent_rel_ver 3
+Source10000:    %{jent_name}-%{jent_rel_ver}.tar.gz
+
+Source10001:    jitterentropy_canister_wrapper.c
+Source10002:    jitterentropy_canister_wrapper.h
+Source10003:    jitterentropy_canister_wrapper_asm.S
+
+%if 0%{?canister_usage}
+%define ExtraBuildRequiresSansSnapshot linux-fips-canister73 = %{fips_canister_version}
+BuildRequires:  linux-fips-canister73 = %{fips_canister_version}
+%endif
+
+Source10101:    fips_canister_wrapper-7.3.c
+Source10102:    fips_canister_wrapper-7.3.h
+Source10104:    fips_canister_wrapper_common.h
+Source10105:    fips_canister_wrapper_internal-7.3.h
+Source10106:    fips_canister_wrapper_internal-7.3.c
+
+Source10300:    jitterentropy_rng_proxy.c
+%endif
+
+%if 0%{?canister_build}
+Source11000:    partial_reloc.c
+Source11001:    fips_integrity-7.3.c
+Source11002:    fips_integrity-7.3.h
+Source11003:    update_canister_hmac-7.3.sh
+Source11004:    canister_combine.lds
+Source11005:    gen_canister_relocs-7.3.c
+Source11500:    check_kernel_struct_in_canister.inc
+%endif
 
 # Tweak .config comment formatting
 Patch0: confdata-format-change-for-split-script.patch
@@ -135,8 +219,77 @@ Patch45: 0006-vmxnet3-build-only-for-x86-and-arm64.patch
 Patch50: 0001-kernel-lockdown-when-UEFI-secure-boot-enabled.patch
 Patch51: 0003-Verify-SBAT-on-kexec.patch
 
+# AF_ALG rng allowlist: OpenSSL's FIPS jitterentropy seed (af_alg_restrict=1)
+Patch60: 0001-crypto-algif_rng-allowlist-jitterentropy_rng.patch
+
 # CVE patches — see kernel_cve_patches.inc (range 3000–3999)
 %include %{SOURCE30}
+
+# FIPS: jitterentropy, canister and GCC canister plugins, ported to 7.3
+# (decisions: the commit message of this port). Applied by the FIPS ranges in %%prep,
+# outside the -m0 -M9999 range.
+%if 0%{?fips_canister73}
+Patch10000: 0001-New-memsize-options-for-jent.patch
+Patch10001: 0001-jitterentropy-Makefile-changes-7.3.patch
+# Jitterentropy as the only RNG seed source in FIPS mode
+Patch10002: 0001-FIPS-crypto-rng-Jitterentropy-RNG-as-the-only-RND-source-7.3.patch
+# Mark ECB as Internal algorithm if fips is enabled
+Patch10004: 0001-crypto-ecb-Set-ecb-alg-flag-as-Internal-7.3.patch
+
+# Below patches are common for canister_usage and canister_build
+Patch10101: 0001-FIPS-canister-binary-usage-7.3.patch
+Patch10102: 0002-algapi.c-honor-fcw_skip_tests-7.3.patch
+Patch10103: 0003-tcrypt-align-to-LKCM.patch
+Patch10104: 0004-scripts-kallsyms-Extra-kallsyms-parsing-7.3.patch
+# rsa-pkcs1pad (encryption only in 7.x) stays outside the canister
+Patch10106: 0006-crypto-Disable-rsa-pkcs1pad-encrypt-decrypt-in-FIPS--7.3.patch
+# Add internal_iv field for aead_request
+Patch10107: 0007-aead-add-internal_iv-field-7.3.patch
+Patch10108: 0008-FIPS-Mark-structure-field-differences-between-kernel-7.3.patch
+Patch10110: 0010-Move-crypto_inc-to-lib-crypto-utils.c-7.3.patch
+Patch10111: 0001-crypto-Moving-rfc4543-out-of-canister-boundry-7.3.patch
+# Track internal/external jitterentropy rng requests
+Patch10117: 0001-crypto-track-external-requests-to-jitterentropy_rng-7.3.patch
+# Make ima use lib SHA1 instead of crypto shash API
+Patch10118: 0001-linux-ima-Use-lib-sha1-instead-of-crypto-shash-7.3.patch
+# 7.x: generated canister exports/initcalls, wrapper sources, sha1 in FIPS mode
+Patch10119: 0011-FIPS-7.x-common-layer-7.3.patch
+
+# FIPS canister plugins
+Patch10200: 0001-Compile-GCC-plugins-for-FIPS-canister-7.3.patch
+Patch10201: 0002-Build-with-FIPS-Canister-GCC-plugins-7.3.patch
+Patch10202: 0003-Introduce-FIPS-canister-plugins.patch
+Patch10203: 0004-FIPS-Canister-Plugins-Add-self-tests.patch
+Patch10204: 0001-Canister-GCC-Plugins-Implement-type-check-7.3.patch
+Patch10205: 0005-FIPS-canister-plugins-7.x-fixes-7.3.patch
+Patch10206: 0001-fips-canister-plugins-don-t-compare-offsets-of-pad-f.patch
+Patch10207: 0006-fips-canister-plugins-pop-iterators-when-both-sides-loop.patch
+
+# Compile and inject jitterentropy rng proxy
+Patch10300: 0001-compile-jitterentropy-rng-proxy-7.3.patch
+Patch10301: 0001-change-jitterentropy_rng-driver-name.patch
+%endif
+
+%if 0%{?canister_build}
+# Below patches are specific to canister_build
+Patch11000: 1000-FIPS-canister-creation-7.3.patch
+Patch11001: 1001-aesni-no-static-call-and-canister-ret-int3-7.3.patch
+# Jitterentropy as the only seed source of drbg and ecc
+Patch11003: 1003-FIPS-crypto-drbg-Jitterentropy-RNG-as-the-only-RND-7.3.patch
+Patch11004: 1004-canister-BUG-WARN-out-of-line-7.3.patch
+Patch11005: 1005-canister-exports-generated-7.3.patch
+Patch11006: 1006-canister-type-isolation-7.3.patch
+Patch11007: 1007-ecc-Add-pairwise-consistency-test-for-every-generate-7.3.patch
+Patch11009: 1009-Handle-approved-and-non-approved-services-7.3.patch
+# Invoke crypto self-tests and add missing test vectors to testmgr
+Patch11015: 1015-FIPS-crypto-self-tests-7.3.patch
+# Disable alloc_hook_tags if MEM_PROFILING is disabled
+Patch11016: 1016-linux-canister-Eliminate-codetag-and-other-taggings-.patch
+Patch11017: 1017-canister-initcalls-generated-7.3.patch
+Patch11018: 1018-FIPS-wrapper-7.x-canister-side-7.3.patch
+Patch11019: 1019-FIPS-7.x-boot-fixes-canister-side-7.3.patch
+Patch11020: 1020-canister-relocs-in-build-tree-7.3.patch
+%endif
 
 BuildRequires:  bc
 BuildRequires:  mpc-devel
@@ -248,11 +401,79 @@ Requires:   linux-tools = %{version}-%{release}
 This package contains the bpftool, which allows inspection and simple
 manipulation of eBPF programs and maps.
 
+# Not linux-fips-canister: from subrelease 93 on SPECS/92/linux (6.12) still
+# builds and requires linux-fips-canister = <published 6.12 canister>, and a
+# 7.3 canister under that name would be the newest one in the stage.
+%if 0%{?canister_build}
+%package fips-canister73
+Summary:       FIPS canister tarball (linux 7.3)
+Group:         System Environment/Kernel
+%description fips-canister73
+The kernel fips-canister, built from this kernel. Not CMVP validated.
+%endif
+
 %prep
+%if 0%{?acvp_build} || 0%{?kat_build}
+echo "acvp_build and kat_build are not ported to linux 7.3" >&2
+exit 1
+%endif
+%if 0%{?canister_build} && 0%{?canister_usage}
+echo "canister73_build and canister73_equivalent exclude each other" >&2
+exit 1
+%endif
+
 # Using autosetup is not feasible
 %setup -q -n linux-%{version}
 
 %autopatch -p1 -m0 -M9999
+
+%if 0%{?fips_canister73}
+%autopatch -p1 -m10000 -M10000
+
+# Using autosetup is not feasible
+%setup -q -T -D -b 10000 -n linux-%{version}
+
+cp -rf ../%{jent_name}/ crypto/
+rm crypto/jitterentropy-kcapi.c
+mv crypto/%{jent_name}/jitterentropy-kcapi.c crypto/jitterentropy-kcapi.c
+cp %{SOURCE10001} crypto/%{jent_name}/
+cp %{SOURCE10002} crypto/%{jent_name}/
+cp %{SOURCE10003} crypto/%{jent_name}/
+
+install -m 644 %{SOURCE10101} crypto/fips_canister_wrapper.c
+install -m 644 %{SOURCE10102} crypto/fips_canister_wrapper.h
+install -m 644 %{SOURCE10104} crypto/fips_canister_wrapper_common.h
+install -m 644 %{SOURCE10105} crypto/fips_canister_wrapper_internal.h
+install -m 644 %{SOURCE10106} crypto/fips_canister_wrapper_internal.c
+install -m 644 %{SOURCE10300} crypto/
+
+%autopatch -p1 -m10001 -M10004
+%autopatch -p1 -m10101 -M10119
+# FIPS canister plugins
+%autopatch -p1 -m10200 -M10207
+# Jitterentropy proxy
+%autopatch -p1 -m10300 -M10301
+%endif
+
+%if 0%{?canister_usage}
+tar -xvf %{_libdir}/fips-canister/fips-canister-%{fips_canister_version}.tar.bz2
+# fips_canister.o is mentioned in obj-y. So, Makefile.modpost expects
+# corresponding .cmd file. Empty content is ok, since we are not going
+# to rebuild it.
+touch crypto/.fips_canister.o.cmd
+%endif
+
+%if 0%{?canister_build}
+%autopatch -p1 -m11000 -M11020
+install -m 644 %{SOURCE11000} crypto/partial_reloc.c
+install -m 644 %{SOURCE11001} crypto/fips_integrity.c
+install -m 644 %{SOURCE11002} crypto/fips_integrity.h
+install -m 755 %{SOURCE11003} crypto/update_canister_hmac.sh
+install -m 644 %{SOURCE11004} crypto/canister_combine.lds
+install -m 644 %{SOURCE11005} crypto/gen_canister_relocs.c
+sed -i "0,/FIPS_CANISTER_VERSION.*$/s/FIPS_CANISTER_VERSION.*$/FIPS_CANISTER_VERSION \"%{lkcm_version}\"/" crypto/fips_integrity.c
+sed -i "0,/FIPS_KERNEL_VERSION.*$/s/FIPS_KERNEL_VERSION.*$/FIPS_KERNEL_VERSION \"%{fips_certified_kernel_version}\"/" crypto/fips_integrity.c
+%endif
 
 cp %{SOURCE1} .config
 
@@ -266,6 +487,25 @@ cp %{SOURCE21} .
 popd
 
 sed -i 's/CONFIG_LOCALVERSION=""/CONFIG_LOCALVERSION="-%{release}"/' .config
+
+%if 0%{?fips_canister73}
+# The canister's jitterentropy settings (as in SPECS/92/linux: 128 blocks of
+# 256 bytes, OSR 3; MEMSIZE_32 comes with Patch10000) and the plugin switches
+sed -i -e 's/^CONFIG_CRYPTO_JITTERENTROPY_MEMSIZE_2=y$/# CONFIG_CRYPTO_JITTERENTROPY_MEMSIZE_2 is not set\n# CONFIG_CRYPTO_JITTERENTROPY_MEMSIZE_8 is not set\nCONFIG_CRYPTO_JITTERENTROPY_MEMSIZE_32=y\n# CONFIG_CRYPTO_JITTERENTROPY_MEMSIZE_64 is not set/' \
+       -e 's/^CONFIG_CRYPTO_JITTERENTROPY_MEMORY_BLOCKS=64$/CONFIG_CRYPTO_JITTERENTROPY_MEMORY_BLOCKS=128/' \
+       -e 's/^CONFIG_CRYPTO_JITTERENTROPY_MEMORY_BLOCKSIZE=32$/CONFIG_CRYPTO_JITTERENTROPY_MEMORY_BLOCKSIZE=256/' \
+       -e 's/^CONFIG_CRYPTO_JITTERENTROPY_OSR=1$/CONFIG_CRYPTO_JITTERENTROPY_OSR=3/' \
+       -e 's/^# CONFIG_GCC_PLUGIN_LATENT_ENTROPY is not set$/&\n# CONFIG_GCC_PLUGIN_MATCH_CANISTER_STRUCTS is not set\n# CONFIG_GCC_PLUGIN_PAD_CANISTER_STRUCTS is not set/' .config
+%endif
+
+%if 0%{?canister_build}
+sed -i "s/# CONFIG_GCC_PLUGIN_PAD_CANISTER_STRUCTS is not set/CONFIG_GCC_PLUGIN_PAD_CANISTER_STRUCTS=y/" .config
+sed -i "/# CONFIG_GCC_PLUGIN_MATCH_CANISTER_STRUCTS is not set/d" .config
+%endif
+
+%if 0%{?canister_usage}
+sed -i "s/# CONFIG_GCC_PLUGIN_MATCH_CANISTER_STRUCTS is not set/CONFIG_GCC_PLUGIN_MATCH_CANISTER_STRUCTS=y/" .config
+%endif
 
 %ifarch x86_64
 sed -e "s,@@NAME@@,%{name},g" \
@@ -287,6 +527,11 @@ fi
 # Kernel itself and modules
 %make_build KBUILD_BUILD_VERSION="1-photon" \
     KBUILD_BUILD_HOST="photon" ARCH=%{arch}
+
+%if 0%{?canister_build}
+# No canister object may carry task_struct, spinlock or mutex types
+%include %{SOURCE11500}
+%endif
 
 # Build tools/perf
 %make_build ARCH=%{arch} -C tools PYTHON=python3 perf
@@ -311,6 +556,13 @@ pushd ../viomem
 popd
 
 %install
+%if 0%{?canister_build}
+install -vdm 755 %{buildroot}%{_libdir}/fips-canister/
+tar -cvjf %{buildroot}%{_libdir}/fips-canister/fips-canister-%{version}-%{release}.tar.bz2 \
+   crypto/fips_canister.o \
+   crypto/fips_canister-kallsyms
+%endif
+
 install -vdm 755 %{buildroot}%{_sysconfdir}
 install -vdm 755 %{buildroot}/boot
 install -vdm 755 %{buildroot}%{_docdir}/linux-%{uname_r}
@@ -493,7 +745,15 @@ ln -sf linux-%{uname_r}.cfg /boot/photon.cfg
 %{_sbindir}/bpftool
 %{_datadir}/bash-completion/completions/bpftool
 
+%if 0%{?canister_build}
+%files fips-canister73
+%defattr(-,root,root)
+%{_libdir}/fips-canister/*
+%endif
+
 %changelog
+* Mon Dec 28 2026 Daniel Casota <dcasota@gmail.com> 7.3.9-2
+- Opt-in uncertified FIPS canister; AF_ALG allowlists jitterentropy_rng
 * Mon Oct 19 2026 Bo Gan <bo.gan@broadcom.com> 7.3.9-1
 - Initial packaging of v7.3.0 kernel.
 - Port patches to v7.3, and removed those that're already merged upstream
