@@ -1,0 +1,43 @@
+From: Daniel Casota <dcasota@gmail.com>
+Subject: [PATCH] fips canister plugins: pop iterators when both sides loop
+
+__type_comparison() pushes one entry on the kernel and one on the
+canister iterator before it compares the members of a nested structure.
+When both pushes hit a loop (both entries empty), it returned without
+popping them. The empty entries stay on top of both stacks, so every
+enclosing loop sees no next member and ends.
+
+needs_matching() then compares a structure only up to the first nested
+member that leads into such a loop (struct crypto_async_request base,
+through struct list_head). A kernel structure of the canister's size with
+a changed type or offset after that member reads as identical to the
+canister and is never re-laid out or checked: the change to
+`u64 cryptlen` in struct aead_request (same size, 104 bytes) compiled
+without an error. With both entries popped it fails with a type
+mismatch, and the unmodified tree builds as before.
+---
+  .../match_canister_structs/match_canister_structs.c    | 10 +++++++++-
+  1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/gcc-plugins/fips_canister_plugins/match_canister_structs/match_canister_structs.c b/scripts/gcc-plugins/fips_canister_plugins/match_canister_structs/match_canister_structs.c
+index 2af18ea6c345e5307b515dc84decdd1e5b8160c0..519e40d5f8bcdb3c8a170fd8e6836501927694a0 100644
+--- a/scripts/gcc-plugins/fips_canister_plugins/match_canister_structs/match_canister_structs.c
++++ b/scripts/gcc-plugins/fips_canister_plugins/match_canister_structs/match_canister_structs.c
+@@ -395,8 +395,16 @@ static bool __type_comparison(struct kern_iter *kern_iter, struct ds_iter *ds_it
+ 			);
+ 			return false;
+ 		}
+-	} else if(!canister_member_def && !kernel_def)
++	} else if(!canister_member_def && !kernel_def) {
++		/*
++		 * Both pushes added an entry (empty: a loop on both sides). Drop
++		 * them, or every enclosing loop ends at this member and nothing
++		 * after it is compared.
++		 */
++		kern_iter_pop(kern_iter);
++		ds_iter_pop(ds_iter);
+ 		return true;
++	}
+ 
+ 	/* Compare each member of the data structures */
+ 	for (field = kern_iter_cur_memb(kern_iter), member = ds_iter_cur_memb(ds_iter);

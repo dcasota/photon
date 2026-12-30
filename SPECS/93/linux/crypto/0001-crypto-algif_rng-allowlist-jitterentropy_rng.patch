@@ -1,0 +1,20 @@
+From: Daniel Casota <dcasota@gmail.com>
+Subject: [PATCH] crypto: algif_rng: allowlist jitterentropy_rng
+
+Linux 7.3 restricts AF_ALG by default (crypto.af_alg_restrict=1) and
+allows no rng at all, so bind() of an rng socket fails with ENOENT.
+Photon's OpenSSL jitterentropy provider seeds FIPS mode from
+"jitterentropy_rng" over AF_ALG, in every process. Allow that one name,
+for unprivileged callers too; every other rng stays refused.
+---
+diff --git a/crypto/algif_rng.c b/crypto/algif_rng.c
+--- a/crypto/algif_rng.c
++++ b/crypto/algif_rng.c
+@@ -51,6 +51,7 @@
+ MODULE_DESCRIPTION("User-space interface for random number generators");
+ 
+ static const struct af_alg_allowlist_entry rng_allowlist[] = {
++	{ "jitterentropy_rng", AF_ALG_UNPRIVILEGED }, /* Photon OpenSSL FIPS seed */
+ 	{},
+ };
+ 

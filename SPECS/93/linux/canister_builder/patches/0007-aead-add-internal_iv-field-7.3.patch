@@ -1,0 +1,137 @@
+From: Daniel Casota <dcasota@gmail.com>
+Subject: [PATCH] Patch10107: aead: add internal_iv field (7.3, V2 design)
+
+Linux 7.3 port of vmware's 0007-aead-add-internal_iv-field.patch (V2, 5.0
+cd88e9318e): a request whose IV the module generated itself carries a
+per-boot magic, which AES-GCM encryption requires in FIPS mode.
+
+As in V2: the field is 64 bits wide, the magic is installed with a
+lock-free compare-and-exchange (no spinlock, no sleeping RNG), requests
+are zeroed by aead_request_alloc(), and aead_request_set_crypt() clears
+the mark. Unlike V2 the comparison is on all 64 bits: the canister that
+reads the field is built from this tree, so the (u8) casts V2 keeps for
+the published 6.12 canister are not needed. The magic is drawn with
+get_random_u64(), which never sleeps.
+
+---
+  crypto/aead.c                  | 38 ++++++++++++++++++++++++++++++++++
+  include/crypto/aead.h          |  9 +++++++-
+  include/crypto/internal/aead.h |  2 ++
+  3 files changed, 48 insertions(+), 1 deletion(-)
+
+diff --git a/crypto/aead.c b/crypto/aead.c
+index 045b74c3779f4527b2e7c064af0ec77f4a81ec00..57a384fbe8feb3e74cd133680037948a24c18aca 100644
+--- a/crypto/aead.c
++++ b/crypto/aead.c
+@@ -17,6 +17,7 @@
+ #include <linux/seq_file.h>
+ #include <linux/string.h>
+ #include <linux/string_choices.h>
++#include <linux/random.h>
+ #include <net/netlink.h>
+ 
+ #include "internal.h"
+@@ -309,5 +310,42 @@ int aead_register_instance(struct crypto_template *tmpl,
+ }
+ EXPORT_SYMBOL_GPL(aead_register_instance);
+ 
++/*
++ * Photon FIPS: a per-boot magic marks an aead_request whose IV the module
++ * generated itself (seqiv, the self-tests). AES-GCM encryption refuses any
++ * other IV in FIPS mode (SP 800-38D 8.2, FIPS 140-3 IG C.H).
++ *
++ * The magic is 64 bits wide so that a request which was not zeroed (not
++ * allocated by aead_request_alloc() and never passed through
++ * aead_request_set_crypt()) matches it only with negligible probability.
++ * It is set once with a lock-free compare-and-exchange; get_random_u64() may
++ * be called from any context and never sleeps.
++ */
++static atomic64_t internal_iv_magic = ATOMIC64_INIT(0);
++
++int aead_request_mark_internal_iv(struct aead_request *req)
++{
++	u64 magic = atomic64_read(&internal_iv_magic);
++
++	while (!magic) {
++		u64 candidate = get_random_u64();
++
++		if (!candidate)
++			continue;
++		atomic64_cmpxchg(&internal_iv_magic, 0, candidate);
++		magic = atomic64_read(&internal_iv_magic);
++	}
++
++	req->internal_iv = magic;
++	return 0;
++}
++
++int aead_request_is_internal_iv(struct aead_request *req)
++{
++	u64 magic = atomic64_read(&internal_iv_magic);
++
++	return magic && req->internal_iv == magic;
++}
++
+ MODULE_LICENSE("GPL");
+ MODULE_DESCRIPTION("Authenticated Encryption with Associated Data (AEAD)");
+diff --git a/include/crypto/aead.h b/include/crypto/aead.h
+index 8e66a1fa9c786758c065c54b38ff1d69829f3c51..5a2c3b8a46015b38bd2bc10b77dc29cef02217e9 100644
+--- a/include/crypto/aead.h
++++ b/include/crypto/aead.h
+@@ -85,6 +85,7 @@ struct scatterlist;
+  *	@iv: Initialisation vector
+  *	@src: Source data
+  *	@dst: Destination data
++ *	@internal_iv: Marks IV as internal
+  *	@__ctx: Start of private context data
+  */
+ struct aead_request {
+@@ -98,6 +99,8 @@ struct aead_request {
+ 	struct scatterlist *src;
+ 	struct scatterlist *dst;
+ 
++	u64 internal_iv;
++
+ 	void *__ctx[] CRYPTO_MINALIGN_ATTR;
+ };
+ 
+@@ -520,7 +523,7 @@ static inline struct aead_request *aead_request_alloc(struct crypto_aead *tfm,
+ {
+ 	struct aead_request *req;
+ 
+-	req = kmalloc(sizeof(*req) + crypto_aead_reqsize(tfm), gfp);
++	req = kzalloc(sizeof(*req) + crypto_aead_reqsize(tfm), gfp);
+ 
+ 	if (likely(req))
+ 		aead_request_set_tfm(req, tfm);
+@@ -601,6 +604,9 @@ static inline void aead_request_set_callback(struct aead_request *req,
+  * caller wants to have that data buffer filled, the caller must either
+  * use an in-place cipher operation (i.e. same memory location for
+  * input/output memory location).
++ *
++ * Setting a new IV clears any internal IV marking on the request, so
++ * aead_request_mark_internal_iv() must be called after this function.
+  */
+ static inline void aead_request_set_crypt(struct aead_request *req,
+ 					  struct scatterlist *src,
+@@ -611,6 +617,7 @@ static inline void aead_request_set_crypt(struct aead_request *req,
+ 	req->dst = dst;
+ 	req->cryptlen = cryptlen;
+ 	req->iv = iv;
++	req->internal_iv = 0;
+ }
+ 
+ /**
+diff --git a/include/crypto/internal/aead.h b/include/crypto/internal/aead.h
+index 28a95eb3182d06ec44b0dd788b5fa1bb650248a4..6fcdc792192b9dfc290956c8bee947c810ca5e05 100644
+--- a/include/crypto/internal/aead.h
++++ b/include/crypto/internal/aead.h
+@@ -163,6 +163,8 @@ int crypto_register_aeads(struct aead_alg *algs, int count);
+ void crypto_unregister_aeads(struct aead_alg *algs, int count);
+ int aead_register_instance(struct crypto_template *tmpl,
+ 			   struct aead_instance *inst);
++int aead_request_is_internal_iv(struct aead_request *req);
++int aead_request_mark_internal_iv(struct aead_request *req);
+ 
+ #endif	/* _CRYPTO_INTERNAL_AEAD_H */
+ 

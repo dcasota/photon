@@ -1,0 +1,56 @@
+From: Daniel Casota <dcasota@gmail.com>
+Subject: [PATCH] Patch10108: FIPS: Mark structure field differences between kernel and canister (7.3)
+
+vmware's 0008-FIPS-Mark-structure-field-differences-between-kernel.patch
+without its aead.h hunks: plugin-attr.h (CANISTER_MISMATCH) and the
+swait_queue_head lock that canister units see as opaque bytes.
+
+The aead_request.internal_iv mismatch (u64 in the kernel, u8 in the
+published 6.12 canister) does not exist here: the canister is built from
+this tree, where both sides have the 64-bit field of Patch10107.
+
+---
+  include/linux/plugin-attr.h | 9 +++++++++
+  include/linux/swait.h       | 7 ++++++-
+  2 files changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/include/linux/plugin-attr.h b/include/linux/plugin-attr.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..386a90eac5ea277f4af48e345ca4b6cf92489d8c
+--- /dev/null
++++ b/include/linux/plugin-attr.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++
++/* This attribute is only registered by the match_canister_structs plugin */
++#ifdef MATCH_CANISTER_STRUCTS
++#define CANISTER_MISMATCH(KERN_TYPE, CANISTER_TYPE) \
++	__attribute__((canister_mismatch(KERN_TYPE, CANISTER_TYPE)))
++#else
++#define CANISTER_MISMATCH(KERN_TYPE, CANISTER_TYPE)
++#endif
+diff --git a/include/linux/swait.h b/include/linux/swait.h
+index d324419482a0f5282ceb9174d091ff4204a49022..f6662ea40529c3cbd4d1a34bb538dd511702d508 100644
+--- a/include/linux/swait.h
++++ b/include/linux/swait.h
+@@ -7,6 +7,7 @@
+ #include <linux/spinlock.h>
+ #include <linux/wait.h>
+ #include <asm/current.h>
++#include <linux/plugin-attr.h>
+ 
+ /*
+  * Simple waitqueues are semantically very different to regular wait queues
+@@ -41,7 +42,11 @@
+ struct task_struct;
+ 
+ struct swait_queue_head {
+-	raw_spinlock_t		lock;
++#ifdef FIPS_CANISTER
++	unsigned char		lock[sizeof(raw_spinlock_t)];
++#else
++	raw_spinlock_t		lock CANISTER_MISMATCH("struct raw_spinlock_t", "unsigned char[4]");
++#endif
+ 	struct list_head	task_list;
+ };
+ 
