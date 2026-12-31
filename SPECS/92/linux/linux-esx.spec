@@ -256,6 +256,8 @@ install %{SOURCE10300} crypto/
 %autopatch -p1 -m10200 -M10205
 # Jitterentropy proxy
 %autopatch -p1 -m10300 -M10301
+# FIPS canister plugins: pop both iterators when both sides loop
+%autopatch -p1 -m10206 -M10206
 %endif
 
 %make_build mrproper

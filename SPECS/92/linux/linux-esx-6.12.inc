@@ -301,6 +301,7 @@ Patch10202: 0003-Introduce-FIPS-canister-plugins.patch
 Patch10203: 0004-FIPS-Canister-Plugins-Add-self-tests.patch
 Patch10204: 0001-Canister-GCC-Plugins-Implement-type-check.patch
 Patch10205: 0001-fips-canister-plugins-don-t-compare-offsets-of-pad-f.patch
+Patch10206: 0002-fips-canister-plugins-pop-iterators-when-both-sides-loop.patch
 
 # Compile and inject jitterentropy rng proxy
 Patch10300: 0001-compile-jitterentropy-rng-proxy.patch
