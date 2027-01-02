@@ -3,7 +3,7 @@
 Summary:        FIPS Libraries for openssl
 Name:           openssl-fips-provider
 Version:        3.5.9
-Release:        2%{?dist}
+Release:        3%{?dist}
 URL:            http://www.openssl.org
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -69,7 +69,14 @@ install -p -m 644 -D %{SOURCE2} %{buildroot}%{_sysconfdir}/ssl/$(basename %{SOUR
 install -p -m 644 -D %{SOURCE4} %{buildroot}%{_unitdir}/systemd-resolved.service.d/50-fips-jitterentropy.conf
 
 %post
-OPENSSL_CONF=/dev/null openssl fipsinstall -out %{_sysconfdir}/ssl/fipsmodule.cnf -module %{_libdir}/ossl-modules/fips.so
+# Enforce the FIPS indicators: Triple-DES encryption, DSA signing, RSA X9.31
+# signing, SHA-1 in signature generation and short KMAC output fail.
+OPENSSL_CONF=/dev/null openssl fipsinstall -out %{_sysconfdir}/ssl/fipsmodule.cnf -module %{_libdir}/ossl-modules/fips.so \
+  -tdes_encrypt_disabled \
+  -dsa_sign_disabled \
+  -rsa_sign_x931_disabled \
+  -signature_digest_check \
+  -no_short_mac
 
 # Enable provider_fips, provider_base and enable provider_default
 sed -i '/^#.include \/etc\/ssl\/provider_fips.cnf/s/^#//g' %{_sysconfdir}/ssl/distro.cnf
@@ -110,6 +117,8 @@ rm -rf %{buildroot}/*
 %{_unitdir}/systemd-resolved.service.d/50-fips-jitterentropy.conf
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 3.5.9-3
+- fipsinstall: enforce the 3DES, DSA, X9.31, SHA-1 and short-MAC indicators
 * Tue Dec 22 2026 Daniel Casota <dcasota@gmail.com> 3.5.9-2
 - Let systemd-resolved reach jitterentropy through AF_ALG
 * Wed Dec 16 2026 Srinidhi Rao <srinidhi.rao@broadcom.com> 3.5.9-1
