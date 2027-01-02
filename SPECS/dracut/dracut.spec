@@ -6,7 +6,7 @@
 Summary:        dracut to create initramfs
 Name:           dracut
 Version:        109
-Release:        2%{?dist}
+Release:        3%{?dist}
 Group:          System Environment/Base
 URL:            https://github.com/dracut-ng/dracut-ng
 Vendor:         VMware, Inc.
@@ -16,6 +16,8 @@ Source0: https://github.com/dracut-ng/dracut-ng/archive/refs/tags/%{name}-%{vers
 
 Source1: license.txt
 %include %{SOURCE1}
+
+Source2: 50-systemd-seccomp.conf
 
 Patch0: 0001-Add-mkinitrd-support-to-dracut.patch
 Patch1: 0002-disable-xattr.patch
@@ -30,6 +32,8 @@ BuildRequires:  pkg-config
 BuildRequires:  kmod-devel
 BuildRequires:  asciidoc3
 BuildRequires:  systemd-rpm-macros
+# libsystemd >= 257 (sd-json) lets dracut-install read .note.dlopen
+BuildRequires:  systemd-devel
 
 Requires:       bash >= 4
 Requires:       kmod
@@ -88,6 +92,8 @@ rm -fr -- %{buildroot}%{dracutlibdir}/modules.d/96securityfs \
           %{buildroot}%{dracutlibdir}/modules.d/98integrity \
           %{buildroot}%{dracutlibdir}/%{name}.conf.d/*
 
+install -p -m 0644 %{SOURCE2} %{buildroot}%{dracutlibdir}/%{name}.conf.d/
+
 mkdir -p %{buildroot}/boot/%{name} \
          %{buildroot}%{_sharedstatedir}/%{name}/overlay \
          %{buildroot}%{_var}/log \
@@ -130,6 +136,7 @@ rm -rf -- %{buildroot}
 %config(noreplace) %{_sysconfdir}/%{name}.conf
 %dir %{_sysconfdir}/%{name}.conf.d
 %dir %{dracutlibdir}/%{name}.conf.d
+%{dracutlibdir}/%{name}.conf.d/50-systemd-seccomp.conf
 %dir %{_var}/opt/%{name}/log
 %attr(0644,root,root) %ghost %config(missingok,noreplace) %{_var}/opt/%{name}/log/%{name}.log
 %{_var}/log/%{name}.log
@@ -160,6 +167,8 @@ rm -rf -- %{buildroot}
 %dir %{_sharedstatedir}/%{name}/overlay
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 109-3
+- Read systemd dlopen notes; add libseccomp to the initrd
 * Thu May 14 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 109-2
 - Build for subrelease >= 91
 * Thu Mar 12 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 109-1
