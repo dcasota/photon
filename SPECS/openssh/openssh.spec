@@ -7,7 +7,7 @@
 Summary:        Free version of the SSH connectivity tools
 Name:           openssh
 Version:        10.6p2
-Release:        2%{?dist}
+Release:        3%{?dist}
 URL:            https://www.openssh.com
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -45,6 +45,7 @@ Patch6: 0007-sandbox-seccomp-allow-recvmsg-sendmsg.patch
 Patch7: 0008-remove-ecdh-nistp256-from-kex.patch
 Patch8: 0009-sshd-config-hostkeyalgorithms.patch
 Patch9: 0010-ssh-keygen-default-ecdsa-p384.patch
+Patch10: 0011-sshd-ssh-config-ml-kem-kex-only.patch
 
 BuildRequires: openssl-fips-provider
 BuildRequires: openssl-devel
@@ -251,6 +252,8 @@ rm -rf %{buildroot}/*
 %{_unitdir}/sshd@.service
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 10.6p2-3
+- sshd_config, ssh_config: ML-KEM hybrid key exchange only
 * Wed Dec 16 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 10.6p2-2
 - Remove ecdh-sha2-nistp256 from KEX algorithms
 - Set HostKeyAlgorithms to prefer RSA over ECDSA over Ed25519
