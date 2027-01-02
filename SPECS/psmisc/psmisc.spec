@@ -3,7 +3,7 @@
 Summary:        Displays information about running processes
 Name:           psmisc
 Version:        23.6
-Release:        6%{?dist}
+Release:        7%{?dist}
 URL:            https://gitlab.com/psmisc/psmisc
 Group:          Applications/System
 Vendor:         VMware, Inc.
@@ -28,7 +28,7 @@ The Psmisc package contains programs for displaying information about running pr
 
 %build
 %configure \
-    --with-selinux
+    --enable-selinux
 %make_build
 
 %install
@@ -47,6 +47,8 @@ make %{?_smp_mflags} check
 %{_mandir}/*
 
 %changelog
+* Fri Dec 18 2026 Daniel Casota <dcasota@gmail.com> 23.6-7
+- Enable SELinux with the option configure knows
 * Tue Dec 15 2026 Alexey Makhalov <alexey.makhalov@broadcom.com> 23.6-6
 - Enable selinux support
 * Tue Aug 26 2025 Guruswamy Basavaiah <guruswamy.basavaiah@broadcom.com> 23.6-5
