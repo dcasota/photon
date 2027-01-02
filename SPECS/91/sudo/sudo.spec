@@ -3,7 +3,7 @@
 Summary:        Sudo
 Name:           sudo
 Version:        1.9.15p5
-Release:        7.1%{?dist}
+Release:        7.2%{?dist}
 URL:            https://www.sudo.ws/
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -118,6 +118,8 @@ rm -rf %{buildroot}/*
 %exclude %{_prefix}/libexec/sudo/*.la
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 1.9.15p5-7.2
+- Create the wheel group with filesystem's GID 28
 * Tue Dec 15 2026 Alexey Makhalov <alexey.makhalov@broadcom.com> 1.9.15p5-7.1
 - Sub branch for <= 91
 * Mon Nov 23 2026 Mukul Sikka <mukul.sikka@broadcom.com> 1.9.15p5-7
