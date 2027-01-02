@@ -3,7 +3,7 @@
 Summary:        Rocket-fast system for log processing
 Name:           rsyslog
 Version:        8.2610.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 URL:            http://www.rsyslog.com
 Group:          System Environment/Base
 Vendor:         VMware, Inc.
@@ -127,6 +127,8 @@ make %{?_smp_mflags} check
 %{_libdir}/rsyslog/mmnormalize.so
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 8.2610.0-2
+- Set compatibility.defaults.secure to strict in rsyslog.conf
 * Wed Nov 04 2026 Brennan Lamoreaux <brennan.lamoreaux@broadcom.com> 8.2610.0-1
 - Update to 8.2610.0, fixes CVE-2026-78002, remove the RainerScript replace patch
 * Mon Sep 21 2026 Brennan Lamoreaux <brennan.lamoreaux@broadcom.com> 8.2608.0-1
