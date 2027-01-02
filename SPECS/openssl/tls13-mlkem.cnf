@@ -1,0 +1,22 @@
+#
+# Post-quantum TLS profile, not active by default.
+#
+# To use it, add this line to /etc/ssl/user.cnf:
+#   .include /etc/ssl/tls13-mlkem.cnf
+#
+# TLS 1.3 becomes the minimum version, and only the ML-KEM key exchange groups
+# (FIPS 203) are offered: no ECDHE, FFDHE or RSA key transport fallback.
+# Peers without TLS 1.3, or without an ML-KEM group, fail to connect.
+# Check every server this system connects to, including the tdnf repositories
+# and container registries, before you include it:
+#   openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768
+#
+
+# Protocol disables TLS 1.2 and older as well: an application that sets its own
+# minimum version (curl and tdnf set TLS 1.2) overrides MinProtocol, and would
+# then fall back to TLS 1.2 with RSA key transport.
+
+[system_default_sect]
+MinProtocol = TLSv1.3
+Protocol = -ALL, TLSv1.3
+Groups = *X25519MLKEM768 / SecP256r1MLKEM768 / SecP384r1MLKEM1024 / MLKEM1024

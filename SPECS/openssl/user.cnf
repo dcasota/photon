@@ -3,3 +3,7 @@
 #
 
 # Add your settings here
+
+# Post-quantum TLS: TLS 1.3 only, ML-KEM key exchange groups only.
+# Read /etc/ssl/tls13-mlkem.cnf before you uncomment the next line.
+#.include /etc/ssl/tls13-mlkem.cnf
