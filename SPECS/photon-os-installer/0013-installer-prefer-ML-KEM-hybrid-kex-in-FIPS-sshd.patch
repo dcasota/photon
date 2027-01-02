@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Casota <dcasota@gmail.com>
+Date: Sat, 2 Jan 2027 20:00:00 +0100
+Subject: [PATCH] installer: prefer ML-KEM hybrid key exchange in FIPS sshd
+
+The FIPS sshd restriction listed only classical ECDH and
+Diffie-Hellman key exchange methods, so FIPS installs lost the
+ML-KEM hybrids that OpenSSH offers by default. List the ML-KEM
+hybrids first and keep the classical methods, unchanged and in
+their order, as fallback for clients without ML-KEM.
+
+mlkem768x25519-sha256 comes after the two NIST-curve hybrids.
+OpenSSH computes its X25519 half with its own code, outside the
+OpenSSL FIPS provider, while the ML-KEM-768 half goes through
+the provider. It still negotiates with the FIPS provider active,
+so clients that offer only this hybrid keep post-quantum key
+exchange.
+---
+ photon_installer/installer.py | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/photon_installer/installer.py b/photon_installer/installer.py
+index 0efa379..d755c1c 100644
+--- a/photon_installer/installer.py
++++ b/photon_installer/installer.py
+@@ -1701,7 +1701,11 @@ class Installer(object):
+ 
+     # FIPS 140-3 approved SSH algorithms
+     FIPS_SSHD_ALGORITHMS = {
+-        'KexAlgorithms': 'ecdh-sha2-nistp256,ecdh-sha2-nistp384,'
++        # ML-KEM (FIPS 203) hybrids first, classical ECDH/DH as fallback
++        # for clients without ML-KEM
++        'KexAlgorithms': 'mlkem1024nistp384-sha384,mlkem768nistp256-sha256,'
++                         'mlkem768x25519-sha256,'
++                         'ecdh-sha2-nistp256,ecdh-sha2-nistp384,'
+                          'ecdh-sha2-nistp521,diffie-hellman-group16-sha512,'
+                          'diffie-hellman-group18-sha512,'
+                          'diffie-hellman-group14-sha256',
+-- 
+2.56.1
+
