@@ -278,6 +278,8 @@ CONFIGURE_OPTS=(
        -Doomd=false
        -Dhomed=disabled
        -Dversion-tag=v%{version}-%{release}
+       -Dadm-gid=16
+       -Ddialout-gid=10
        -Dsystemd-journal-gid=23
        -Dsystemd-network-uid=76
        -Dsystemd-resolve-uid=77
@@ -719,8 +721,8 @@ udevadm hwdb --update &>/dev/null || :
 %files lang -f ../%{name}.lang
 
 %changelog
-* Thu Dec 24 2026 Daniel Casota <dcasota@gmail.com> 262.2-2
-- Fix groups, STIG variant; ship subpackage files once
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 262.2-2
+- Fix groups and GIDs, STIG variant; ship subpackage files once
 * Tue Dec 15 2026 Shreenidhi Shedi <shreenidhi.shedi@broadcom.com> 262.2-1
 - Upgrade to v262.2
 * Wed Nov 11 2026 Michelle Wang <michelle.wang@broadcom.com> 262.1-2
