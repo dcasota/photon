@@ -1,0 +1,25 @@
+From: Daniel Casota <dcasota@gmail.com>
+Subject: [PATCH] cmake: give the compiler plugins their VERSION
+
+The autotools build defines VERSION for every tool through config.h; the
+CMake build only for capnp_tool, so capnpc-c++ --version and
+capnpc-capnp --version print "version (unknown)".
+---
+--- a/c++/src/capnp/CMakeLists.txt
++++ b/c++/src/capnp/CMakeLists.txt
+@@ -197,6 +197,7 @@
+     compiler/capnpc-c++.c++
+   )
+   target_link_libraries(capnpc_cpp capnp kj)
++  target_compile_definitions(capnpc_cpp PRIVATE "VERSION=\"${VERSION}\"")
+   set_target_properties(capnpc_cpp PROPERTIES OUTPUT_NAME capnpc-c++)
+   #Capnp tool needs capnpc_cpp location. But cmake deprecated LOCATION property.
+   #So we use custom property to pass location
+@@ -208,6 +209,7 @@
+     compiler/capnpc-capnp.c++
+   )
+   target_link_libraries(capnpc_capnp capnp kj)
++  target_compile_definitions(capnpc_capnp PRIVATE "VERSION=\"${VERSION}\"")
+   set_target_properties(capnpc_capnp PROPERTIES OUTPUT_NAME capnpc-capnp)
+ 
+   install(TARGETS capnp_tool capnpc_cpp capnpc_capnp ${INSTALL_TARGETS_DEFAULT_ARGS})
