@@ -3,7 +3,7 @@
 Summary:        Sudo
 Name:           sudo
 Version:        1.9.17p2
-Release:        1%{?dist}
+Release:        2%{?dist}
 URL:            https://www.sudo.ws/
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -120,6 +120,8 @@ rm -rf %{buildroot}/*
 %exclude  %{_sysconfdir}/sudoers.dist
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 1.9.17p2-2
+- Create the wheel group with filesystem's GID 28
 * Mon Dec 28 2026 Michelle Wang <michelle.wang@broadcom.com> 1.9.17p2-1
 - Upgrade to v1.9.17p2 and Fix for CVE-2026-155025 and CVE-2026-149763
 - Drop CVE-2025-32462 and CVE-2025-32463 patches (fixed upstream)
