@@ -3,7 +3,7 @@
 Summary:        Management tools and libraries relating to cryptography
 Name:           openssl
 Version:        3.0.22
-Release:        1.2%{?dist}
+Release:        1.3%{?dist}
 URL:            http://www.openssl.org
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -195,6 +195,8 @@ rm -rf %{buildroot}/*
 %{_mandir}/man7/*
 
 %changelog
+* Wed Dec 16 2026 Daniel Casota <dcasota@gmail.com> 3.0.22-1.3
+- jitterentropy: warn, not error, when kernel FIPS is off
 * Sat Oct 31 2026 Daniel Casota <dcasota@gmail.com> 3.0.22-1.2
 - Do not verify the content of distro.cnf
 * Tue Sep 29 2026 Srinidhi Rao <srinidhi.rao@broadcom.com> 3.0.22-1.1
