@@ -1,6 +1,6 @@
 %changelog
 * Thu Dec 31 2026 Daniel Casota <dcasota@gmail.com> 6.12.123-8
-- Share canister_config.inc; %%ghost the files depmod generates
+- Share canister_config.inc; %%ghost the files depmod generates; fix nested-loop struct-match
 * Wed Dec 30 2026 Guruswamy Basavaiah <guruswamy.basavaiah@broadcom.com> 6.12.123-7
 - Fixes CVE-2026-74314
 * Thu Dec 24 2026 Ankit Jain <ankit-aj.jain@broadcom.com> 6.12.123-6
