@@ -3,7 +3,7 @@
 Summary:        Management tools and libraries relating to cryptography
 Name:           openssl
 Version:        3.5.10
-Release:        3%{?dist}
+Release:        4%{?dist}
 URL:            http://www.openssl.org
 Group:          System Environment/Security
 Vendor:         VMware, Inc.
@@ -22,6 +22,8 @@ Source6: license.txt
 %include %{SOURCE6}
 
 Source7: openssl-libs-post.lua
+
+Source8: tls13-mlkem.cnf
 
 Patch0: openssl-cnf.patch
 Patch1: add-FIPS_mode-compatibility-macro.patch
@@ -118,6 +120,7 @@ install -p -m 755 -D %{SOURCE1} %{buildroot}%{_bindir}
 install -p -m 644 -D %{SOURCE2} %{buildroot}%{_sysconfdir}/ssl
 install -p -m 644 -D %{SOURCE3} %{buildroot}%{_sysconfdir}/ssl
 install -p -m 644 -D %{SOURCE4} %{buildroot}%{_sysconfdir}/ssl
+install -p -m 644 -D %{SOURCE8} %{buildroot}%{_sysconfdir}/ssl
 
 fn="$(basename -s .c %{SOURCE5})"
 
@@ -158,6 +161,7 @@ rm -rf %{buildroot}/*
 %{_sysconfdir}/ssl/openssl.cnf.dist
 %config(noreplace) %{_sysconfdir}/ssl/openssl.cnf
 %config(noreplace) %{_sysconfdir}/ssl/user.cnf
+%{_sysconfdir}/ssl/tls13-mlkem.cnf
 %{_sysconfdir}/ssl/provider_default.cnf
 # openssl-fips-provider's scriptlets and this package's post scriptlet switch the
 # provider includes in distro.cnf: its content follows the FIPS provider
@@ -196,6 +200,8 @@ rm -rf %{buildroot}/*
 %{_mandir}/man7/*
 
 %changelog
+* Sat Jan 02 2027 Daniel Casota <dcasota@gmail.com> 3.5.10-4
+- Ship an opt-in TLS 1.3 ML-KEM-only profile
 * Wed Dec 16 2026 Daniel Casota <dcasota@gmail.com> 3.5.10-3
 - jitterentropy: warn, not error, when kernel FIPS is off
 * Wed Dec 02 2026 Daniel Casota <dcasota@gmail.com> 3.5.10-2
